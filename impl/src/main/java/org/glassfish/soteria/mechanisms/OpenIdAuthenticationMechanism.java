@@ -51,6 +51,7 @@ import javax.security.auth.callback.Callback;
 import javax.security.auth.callback.UnsupportedCallbackException;
 
 import org.glassfish.soteria.mechanisms.openid.OpenIdCredential;
+import org.glassfish.soteria.mechanisms.openid.OpenIdDefinitionSelection;
 import org.glassfish.soteria.mechanisms.openid.OpenIdState;
 import org.glassfish.soteria.mechanisms.openid.controller.AuthenticationController;
 import org.glassfish.soteria.mechanisms.openid.controller.StateController;
@@ -134,6 +135,9 @@ public class OpenIdAuthenticationMechanism implements HttpAuthenticationMechanis
 
     @Inject
     private OpenIdContextImpl context;
+
+    @Inject
+    private OpenIdDefinitionSelection definitionSelection;
 
     private IdentityStoreHandler identityStoreHandler;
 
@@ -492,6 +496,7 @@ public class OpenIdAuthenticationMechanism implements HttpAuthenticationMechanis
     }
 
     private void updateContext(JsonObject tokensObject) {
+        context.setDefinitionIndex(definitionSelection.getIndex());
         context.setTokenType(tokensObject.getString(TOKEN_TYPE, null));
 
         String refreshToken = tokensObject.getString(REFRESH_TOKEN, null);

@@ -27,6 +27,7 @@ import jakarta.enterprise.context.SessionScoped;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.security.enterprise.authentication.mechanism.http.OpenIdAuthenticationMechanismDefinition;
 import jakarta.security.enterprise.identitystore.openid.AccessToken;
 import jakarta.security.enterprise.identitystore.openid.IdentityToken;
 import jakarta.security.enterprise.identitystore.openid.OpenIdClaims;
@@ -52,6 +53,7 @@ public class OpenIdContextImpl implements OpenIdContext {
     private RefreshToken refreshToken;
     private Long expiresIn;
     private JsonObject claims;
+    private Integer definitionIndex;
 
     @Inject
     private UserInfoController userInfoController;
@@ -74,6 +76,18 @@ public class OpenIdContextImpl implements OpenIdContext {
 
     public void setTokenType(String tokenType) {
         this.tokenType = tokenType;
+    }
+
+    /**
+     * Returns the index of the {@link OpenIdAuthenticationMechanismDefinition}
+     * which authenticated the caller, or {@code null} when the caller is not authenticated via OpenID Connect.
+     */
+    public Integer getDefinitionIndex() {
+        return definitionIndex;
+    }
+
+    public void setDefinitionIndex(Integer definitionIndex) {
+        this.definitionIndex = definitionIndex;
     }
 
     @Override
