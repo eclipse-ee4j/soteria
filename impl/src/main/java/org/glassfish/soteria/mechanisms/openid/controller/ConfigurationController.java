@@ -32,8 +32,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+import org.glassfish.soteria.mechanisms.openid.OpenIdDefinitionSelection;
 import org.glassfish.soteria.mechanisms.openid.domain.ClaimsConfiguration;
 import org.glassfish.soteria.mechanisms.openid.domain.LogoutConfiguration;
 import org.glassfish.soteria.mechanisms.openid.domain.OpenIdConfiguration;
@@ -67,23 +69,12 @@ public class ConfigurationController implements Serializable {
 
     private static final String SPACE_SEPARATOR = " ";
 
-    private volatile transient LastBuiltConfig lastBuiltConfig;
+    private final transient Map<OpenIdAuthenticationMechanismDefinition, OpenIdConfiguration> builtConfigs = new ConcurrentHashMap<>();
 
     @Produces
     @RequestScoped
-    public OpenIdConfiguration produceConfiguration(OpenIdAuthenticationMechanismDefinition definition) {
-        if (lastBuiltConfig == null) {
-            lastBuiltConfig = new LastBuiltConfig(null, null);
-        }
-        OpenIdConfiguration cached = lastBuiltConfig.cachedConfiguration(definition);
-        if (cached != null) {
-            return cached;
-        }
-
-        OpenIdConfiguration config = buildConfig(definition);
-        lastBuiltConfig = new LastBuiltConfig(definition, config);
-
-        return config;
+    public OpenIdConfiguration produceConfiguration(OpenIdDefinitionSelection selection) {
+        return builtConfigs.computeIfAbsent(selection.getDefinition(), this::buildConfig);
     }
 
     /**
@@ -374,23 +365,6 @@ public class ConfigurationController implements Serializable {
         }
 
         return errorMessages;
-    }
-
-    static class LastBuiltConfig {
-        private final OpenIdAuthenticationMechanismDefinition definition;
-        private final OpenIdConfiguration configuration;
-
-        public LastBuiltConfig(OpenIdAuthenticationMechanismDefinition definition, OpenIdConfiguration configuration) {
-            this.definition = definition;
-            this.configuration = configuration;
-        }
-
-        OpenIdConfiguration cachedConfiguration(OpenIdAuthenticationMechanismDefinition definition) {
-            if (this.definition != null && this.definition.equals(definition)) {
-                return configuration;
-            }
-            return null;
-        }
     }
 
 }
