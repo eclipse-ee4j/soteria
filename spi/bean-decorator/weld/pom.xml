@@ -2,7 +2,7 @@
 
 <!--
 
-    Copyright (c) 2021, 2024 Contributors to the Eclipse Foundation.
+    Copyright (c) 2021, 2026 Contributors to the Eclipse Foundation.
     Copyright (c) 2015, 2020 Payara and/or its affiliates and others. 
     All rights reserved.
 
@@ -33,82 +33,33 @@
 
     <name>Soteria SPI : Bean Decorator : Weld</name>
 
+    <properties>
+        <automatic.module.name>org.glassfish.soteria.spi.bean.decorator.weld.weld</automatic.module.name>
+        <!-- Weld brings in the JBoss Logging processor, which this module does not use. -->
+        <maven.compiler.proc>none</maven.compiler.proc>
+    </properties>
+
     <dependencies>
-		<dependency>
-			<groupId>org.jboss.weld</groupId>
-			<artifactId>weld-osgi-bundle</artifactId>
-			<version>7.0.0.CR1</version>
-			<scope>provided</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.glassfish.soteria</groupId>
-			<artifactId>soteria</artifactId>
-			<version>${project.version}</version>
-			<scope>provided</scope>
-		</dependency>
-	</dependencies>
+        <dependency>
+            <groupId>org.jboss.weld</groupId>
+            <artifactId>weld-osgi-bundle</artifactId>
+            <version>7.0.1.Final</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.soteria</groupId>
+            <artifactId>soteria</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
 
     <build>
-		<plugins>
-			<!-- This plugin is reponsible for packaging artifacts as OSGi bundles. 
-				Please refer to http://felix.apache.org/site/apache-felix-maven-bundle-plugin-bnd.html 
-				for more information about how to use this plugin. -->
-			<plugin>
-				<groupId>org.apache.felix</groupId>
-				<artifactId>maven-bundle-plugin</artifactId>
-				<version>6.1.0</version>
-				<extensions>true</extensions>
-                <executions>
-                    <execution>
-                        <id>bundle-manifest</id>
-                        <phase>process-classes</phase>
-                        <goals>
-                            <goal>manifest</goal>
-                        </goals>
-                    </execution>
-                </executions>
-                <configuration>
-                    <instructions>
-                        <_noimportjava>true</_noimportjava>
-                        <_runee>JavaSE-17</_runee>
-                    </instructions>
-                </configuration>
-			</plugin>
-            
-            <!-- Adds the manifest file created by the org.apache.felix:maven-bundle-plugin -->
+        <plugins>
             <plugin>
-                <artifactId>maven-jar-plugin</artifactId>
-                <configuration>
-                    <archive>
-                        <manifestFile>${project.build.outputDirectory}/META-INF/MANIFEST.MF</manifestFile>
-                        <manifestEntries>
-                            <Automatic-Module-Name>org.glassfish.soteria.spi.bean.decorator.weld.weld</Automatic-Module-Name>
-                        </manifestEntries>
-                    </archive>
-                </configuration>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>maven-bundle-plugin</artifactId>
             </plugin>
-            
-            <!-- Configure the jar with the javadoc. -->
-            <!-- Note: MUST be set to 3.0.1 as higher versions trigger 
-                 (com.sun.tools.javac.code.Symbol$CompletionFailure: class file for jakarta.enterprise.inject.spi.Bean not found) 
-            -->
-            <plugin>
-                <artifactId>maven-javadoc-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>attach-api-javadocs</id>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                        <configuration>
-                            <additionalJOption>-Xdoclint:none</additionalJOption>
-                            <notimestamp>true</notimestamp>
-                            <splitindex>true</splitindex>
-                            <doctitle>${project.name} ${project.version}</doctitle>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-		</plugins>
-	</build>
+        </plugins>
+    </build>
 </project>
