@@ -23,17 +23,28 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import jakarta.enterprise.inject.spi.AfterBeanDiscovery;
+import jakarta.enterprise.inject.spi.Annotated;
 import jakarta.enterprise.inject.spi.Bean;
+import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.enterprise.inject.spi.PassivationCapable;
+import jakarta.enterprise.inject.spi.ProcessBean;
+import jakarta.inject.Qualifier;
+import jakarta.security.enterprise.authentication.mechanism.http.HttpAuthenticationMechanism;
 import jakarta.security.enterprise.authentication.mechanism.http.HttpAuthenticationMechanismHandler;
+import jakarta.security.enterprise.authentication.mechanism.http.OpenIdAuthenticationMechanismDefinition;
 import jakarta.security.enterprise.identitystore.IdentityStoreHandler;
 
+import java.lang.annotation.Annotation;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.glassfish.soteria.SoteriaServiceProviders;
 import org.glassfish.soteria.cdi.spi.BeanDecorator;
@@ -95,7 +106,85 @@ public class CdiExtensionTest {
         assertNotEquals(getBeanId(identityStoreHandlerBean), getBeanId(httpAuthenticationMechanismHandlerBean));
         assertTrue(identityStoreHandlerBean.getTypes().contains(IdentityStoreHandler.class));
         assertTrue(httpAuthenticationMechanismHandlerBean.getTypes().contains(HttpAuthenticationMechanismHandler.class));
-        assertEquals(3, addedBeans.size());
+        assertEquals(4, addedBeans.size());
+    }
+
+    @Qualifier
+    @Retention(RetentionPolicy.RUNTIME)
+    public @interface ProviderA {}
+
+    @Qualifier
+    @Retention(RetentionPolicy.RUNTIME)
+    public @interface ProviderB {}
+
+    @OpenIdAuthenticationMechanismDefinition(qualifiers = ProviderA.class, providerURI = "https://a.example.com", clientId = "a", clientSecret = "a")
+    @OpenIdAuthenticationMechanismDefinition(qualifiers = ProviderB.class, providerURI = "https://b.example.com", clientId = "b", clientSecret = "b")
+    public static class TwoOpenIdDefinitions {}
+
+    /**
+     * Every repeated {@link OpenIdAuthenticationMechanismDefinition} on a class gets its own mechanism bean, qualified by its own
+     * qualifiers, while the OpenID identity store which they share is registered once.
+     */
+    @Test
+    public void shouldRegisterMechanismPerRepeatedOpenIdDefinition() throws Exception {
+        CdiExtension extension = new CdiExtension();
+        extension.processBean(processBeanOf(TwoOpenIdDefinitions.class), beanManagerWithoutStereotypes());
+
+        List<Bean<?>> mechanisms = getField(extension, "authenticationMechanismBeans");
+        List<Bean<?>> identityStores = getField(extension, "identityStoreBeans");
+
+        assertEquals(2, mechanisms.size());
+        assertTrue(mechanisms.get(0).getTypes().contains(HttpAuthenticationMechanism.class));
+        assertTrue(hasQualifier(mechanisms.get(0), ProviderA.class));
+        assertTrue(hasQualifier(mechanisms.get(1), ProviderB.class));
+        assertNotEquals(getBeanId(mechanisms.get(0)), getBeanId(mechanisms.get(1)));
+        assertEquals(1, identityStores.size());
+    }
+
+    private static ProcessBean<?> processBeanOf(Class<?> beanClass) {
+        Bean<?> bean = proxy(Bean.class, (method, args) -> switch (method.getName()) {
+            case "getBeanClass" -> beanClass;
+            case "getTypes" -> Set.of(Object.class, beanClass);
+            default -> throw new AssertionError("Unexpected Bean method: " + method);
+        });
+        Annotated annotated = proxy(Annotated.class, (method, args) -> switch (method.getName()) {
+            case "getAnnotations" -> Set.of(beanClass.getAnnotations());
+            case "getAnnotation" -> beanClass.getAnnotation((Class<? extends Annotation>) args[0]);
+            case "isAnnotationPresent" -> beanClass.isAnnotationPresent((Class<? extends Annotation>) args[0]);
+            default -> throw new AssertionError("Unexpected Annotated method: " + method);
+        });
+        return proxy(ProcessBean.class, (method, args) -> switch (method.getName()) {
+            case "getBean" -> bean;
+            case "getAnnotated" -> annotated;
+            default -> throw new AssertionError("Unexpected ProcessBean method: " + method);
+        });
+    }
+
+    private static BeanManager beanManagerWithoutStereotypes() {
+        return proxy(BeanManager.class, (method, args) -> switch (method.getName()) {
+            case "isStereotype" -> false;
+            default -> throw new AssertionError("Unexpected BeanManager method: " + method);
+        });
+    }
+
+    private interface Handler {
+        Object invoke(Method method, Object[] args) throws Throwable;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T proxy(Class<T> type, Handler handler) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, method, args) -> handler.invoke(method, args));
+    }
+
+    private static boolean hasQualifier(Bean<?> bean, Class<? extends Annotation> qualifier) {
+        return bean.getQualifiers().stream().anyMatch(annotation -> annotation.annotationType().equals(qualifier));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T getField(Object target, String fieldName) throws Exception {
+        Field field = target.getClass().getDeclaredField(fieldName);
+        field.setAccessible(true);
+        return (T) field.get(target);
     }
 
     @SuppressWarnings("unchecked")
