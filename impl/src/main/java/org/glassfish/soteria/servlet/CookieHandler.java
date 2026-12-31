@@ -49,12 +49,12 @@ public class CookieHandler {
 		return null;
 	}
 
-	public static void removeCookie(HttpServletRequest request, HttpServletResponse response, String name) {
-		Cookie cookie = new Cookie(name, null);
-		cookie.setMaxAge(0);
-		cookie.setPath(Utils.isEmpty(request.getContextPath())? "/" : request.getContextPath());
-
-		response.addCookie(cookie);
+	/**
+	 * Removes the cookie by the same path, secure and http only flags as {@link #saveCookie} sets it with. A browser ignores the removal of a cookie whose
+	 * name starts with <code>__Secure-</code> or <code>__Host-</code> when it lacks the secure flag.
+	 */
+	public static void removeCookie(HttpServletRequest request, HttpServletResponse response, String name, boolean secureOnly, boolean httpOnly) {
+		saveCookie(request, response, name, null, 0, secureOnly, httpOnly);
 	}
 	
 	private static boolean isEmpty(Cookie cookie) {
