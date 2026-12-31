@@ -114,7 +114,11 @@ public class RememberMeInterceptor implements Serializable {
             } else {
                 // The token appears to be no longer valid, or perhaps wasn't valid
                 // to begin with. Remove the cookie.
-                removeCookie(request, response, rememberMeAnnotation.cookieName());
+                removeCookie(
+                    request, response,
+                    rememberMeAnnotation.cookieName(),
+                    rememberMeAnnotation.cookieSecureOnly(),
+                    rememberMeAnnotation.cookieHttpOnly());
             }
         }
 
@@ -163,7 +167,11 @@ public class RememberMeInterceptor implements Serializable {
         if (rememberMeCookie != null) {
 
             // There's a remember me cookie, remove the cookie
-            removeCookie(request, response, rememberMeAnnotation.cookieName());
+            removeCookie(
+                request, response,
+                rememberMeAnnotation.cookieName(),
+                rememberMeAnnotation.cookieSecureOnly(),
+                rememberMeAnnotation.cookieHttpOnly());
 
             // And remove the token (and with it the authenticated identity) from the store
             rememberMeIdentityStore.removeLoginToken(rememberMeCookie.getValue());
